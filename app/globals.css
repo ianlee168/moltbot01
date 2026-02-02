@@ -12,8 +12,13 @@
   --font-mono: var(--font-geist-mono);
 }
 
+html.dark {
+  --background: #0a0a0a;
+  --foreground: #ededed;
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
+  html:not(.light) {
     --background: #0a0a0a;
     --foreground: #ededed;
   }

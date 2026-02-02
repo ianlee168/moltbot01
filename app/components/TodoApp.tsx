@@ -9,12 +9,60 @@ interface Todo {
   createdAt: number;
 }
 
+type Theme = "light" | "dark" | "system";
+
 export default function TodoApp() {
   const [todos, setTodos] = useState<Todo[]>([]);
   const [inputValue, setInputValue] = useState("");
   const [filter, setFilter] = useState<"all" | "active" | "completed">("all");
+  const [theme, setTheme] = useState<Theme>("system");
+  const [isDark, setIsDark] = useState(false);
+  const [mounted, setMounted] = useState(false);
 
-  // 从 localStorage 加载
+  // 挂载检测
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  // 从 localStorage 加载主题设置
+  useEffect(() => {
+    const savedTheme = localStorage.getItem("theme") as Theme;
+    if (savedTheme) {
+      setTheme(savedTheme);
+    }
+  }, []);
+
+  // 主题变化处理
+  useEffect(() => {
+    localStorage.setItem("theme", theme);
+    
+    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    
+    const updateTheme = () => {
+      let isDarkMode = false;
+      if (theme === "dark") {
+        isDarkMode = true;
+      } else if (theme === "system") {
+        isDarkMode = mediaQuery.matches;
+      }
+      setIsDark(isDarkMode);
+      
+      if (isDarkMode) {
+        document.documentElement.classList.add("dark");
+      } else {
+        document.documentElement.classList.remove("dark");
+      }
+    };
+
+    updateTheme();
+    
+    if (theme === "system") {
+      mediaQuery.addEventListener("change", updateTheme);
+      return () => mediaQuery.removeEventListener("change", updateTheme);
+    }
+  }, [theme]);
+
+  // 从 localStorage 加载任务
   useEffect(() => {
     const saved = localStorage.getItem("todos");
     if (saved) {
@@ -26,7 +74,7 @@ export default function TodoApp() {
     }
   }, []);
 
-  // 保存到 localStorage
+  // 保存任务到 localStorage
   useEffect(() => {
     localStorage.setItem("todos", JSON.stringify(todos));
   }, [todos]);
@@ -68,19 +116,67 @@ export default function TodoApp() {
   const completedCount = todos.filter((t) => t.completed).length;
   const activeCount = todos.length - completedCount;
 
+  const cycleTheme = () => {
+    const themes: Theme[] = ["light", "dark", "system"];
+    const currentIndex = themes.indexOf(theme);
+    const nextIndex = (currentIndex + 1) % themes.length;
+    setTheme(themes[nextIndex]);
+  };
+
+  const getThemeIcon = () => {
+    if (theme === "light") return "☀️";
+    if (theme === "dark") return "🌙";
+    return "🖥️";
+  };
+
+  const getThemeLabel = () => {
+    if (theme === "light") return "浅色";
+    if (theme === "dark") return "深色";
+    return "跟随系统";
+  };
+
+  if (!mounted) {
+    return null;
+  }
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-purple-50 py-8 px-4">
+    <div className={`min-h-screen py-8 px-4 transition-colors duration-300 ${
+      isDark 
+        ? "bg-gradient-to-br from-gray-900 via-gray-800 to-indigo-950" 
+        : "bg-gradient-to-br from-indigo-50 via-white to-purple-50"
+    }`}>
       <div className="max-w-xl mx-auto">
-        {/* 标题 */}
-        <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent mb-2">
-            Todo!ist
-          </h1>
-          <p className="text-gray-500">高效管理你的每一天</p>
+        {/* 头部 */}
+        <div className="flex items-center justify-between mb-8">
+          <div className="text-center flex-1">
+            <h1 className={`text-4xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 dark:from-indigo-400 dark:to-purple-400 bg-clip-text text-transparent mb-2`}>
+              Todo!ist
+            </h1>
+            <p className={`transition-colors ${isDark ? "text-gray-400" : "text-gray-500"}`}>
+              高效管理你的每一天
+            </p>
+          </div>
+          {/* 主题切换按钮 */}
+          <button
+            onClick={cycleTheme}
+            className={`flex flex-col items-center gap-1 p-3 rounded-xl transition-all ${
+              isDark 
+                ? "bg-gray-800 hover:bg-gray-700 text-gray-300" 
+                : "bg-white hover:bg-gray-50 text-gray-600 shadow-lg shadow-indigo-100/50"
+            }`}
+            title="点击切换主题"
+          >
+            <span className="text-xl">{getThemeIcon()}</span>
+            <span className="text-xs">{getThemeLabel()}</span>
+          </button>
         </div>
 
         {/* 输入框 */}
-        <div className="bg-white rounded-2xl shadow-lg shadow-indigo-100/50 p-2 mb-6">
+        <div className={`rounded-2xl p-2 mb-6 transition-all ${
+          isDark 
+            ? "bg-gray-800 shadow-xl shadow-black/20" 
+            : "bg-white shadow-lg shadow-indigo-100/50"
+        }`}>
           <div className="flex gap-2">
             <input
               type="text"
@@ -88,7 +184,11 @@ export default function TodoApp() {
               onChange={(e) => setInputValue(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && addTodo()}
               placeholder="添加新任务..."
-              className="flex-1 px-4 py-3 rounded-xl border-0 bg-gray-50 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:outline-none transition-all placeholder:text-gray-400"
+              className={`flex-1 px-4 py-3 rounded-xl border-0 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none transition-all ${
+                isDark 
+                  ? "bg-gray-700 text-gray-100 placeholder:text-gray-500 focus:bg-gray-600" 
+                  : "bg-gray-50 text-gray-900 placeholder:text-gray-400 focus:bg-white"
+              }`}
             />
             <button
               onClick={addTodo}
@@ -110,7 +210,9 @@ export default function TodoApp() {
                 className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${
                   filter === f
                     ? "bg-indigo-600 text-white shadow-lg shadow-indigo-500/30"
-                    : "bg-white text-gray-600 hover:bg-gray-100"
+                    : isDark
+                      ? "bg-gray-800 text-gray-300 hover:bg-gray-700"
+                      : "bg-white text-gray-600 hover:bg-gray-100"
                 }`}
               >
                 {f === "all" ? "全部" : f === "active" ? "进行中" : "已完成"}
@@ -123,9 +225,13 @@ export default function TodoApp() {
         <div className="space-y-3">
           {filteredTodos.length === 0 ? (
             <div className="text-center py-12">
-              <div className="w-20 h-20 mx-auto mb-4 rounded-full bg-gradient-to-br from-indigo-100 to-purple-100 flex items-center justify-center">
+              <div className={`w-20 h-20 mx-auto mb-4 rounded-full flex items-center justify-center transition-colors ${
+                isDark 
+                  ? "bg-gradient-to-br from-gray-700 to-gray-800" 
+                  : "bg-gradient-to-br from-indigo-100 to-purple-100"
+              }`}>
                 <svg
-                  className="w-10 h-10 text-indigo-400"
+                  className={`w-10 h-10 ${isDark ? "text-gray-500" : "text-indigo-400"}`}
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -138,7 +244,7 @@ export default function TodoApp() {
                   />
                 </svg>
               </div>
-              <p className="text-gray-400">
+              <p className={isDark ? "text-gray-500" : "text-gray-400"}>
                 {todos.length === 0 ? "还没有任务，添加一个吧！" : "没有符合条件的任务"}
               </p>
             </div>
@@ -146,8 +252,10 @@ export default function TodoApp() {
             filteredTodos.map((todo) => (
               <div
                 key={todo.id}
-                className={`group bg-white rounded-xl p-4 shadow-sm hover:shadow-md transition-all border border-transparent hover:border-indigo-100 ${
-                  todo.completed ? "opacity-60" : ""
+                className={`group rounded-xl p-4 transition-all border ${
+                  isDark 
+                    ? `bg-gray-800 border-gray-700 hover:border-indigo-500/30 hover:shadow-lg hover:shadow-black/20 ${todo.completed ? "opacity-50" : ""}`
+                    : `bg-white border-transparent hover:border-indigo-100 hover:shadow-md shadow-sm ${todo.completed ? "opacity-60" : ""}`
                 }`}
               >
                 <div className="flex items-center gap-3">
@@ -156,7 +264,9 @@ export default function TodoApp() {
                     className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all ${
                       todo.completed
                         ? "bg-gradient-to-r from-indigo-600 to-purple-600 border-indigo-600"
-                        : "border-gray-300 hover:border-indigo-400"
+                        : isDark
+                          ? "border-gray-500 hover:border-indigo-400"
+                          : "border-gray-300 hover:border-indigo-400"
                     }`}
                   >
                     {todo.completed && (
@@ -176,15 +286,23 @@ export default function TodoApp() {
                     )}
                   </button>
                   <span
-                    className={`flex-1 text-gray-700 transition-all ${
-                      todo.completed ? "line-through text-gray-400" : ""
+                    className={`flex-1 transition-all ${
+                      todo.completed 
+                        ? "line-through text-gray-400" 
+                        : isDark 
+                          ? "text-gray-200" 
+                          : "text-gray-700"
                     }`}
                   >
                     {todo.text}
                   </span>
                   <button
                     onClick={() => deleteTodo(todo.id)}
-                    className="opacity-0 group-hover:opacity-100 p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all"
+                    className={`opacity-0 group-hover:opacity-100 p-2 rounded-lg transition-all ${
+                      isDark 
+                        ? "text-gray-500 hover:text-red-400 hover:bg-red-900/20" 
+                        : "text-gray-400 hover:text-red-500 hover:bg-red-50"
+                    }`}
                   >
                     <svg
                       className="w-5 h-5"
@@ -208,7 +326,11 @@ export default function TodoApp() {
 
         {/* 底部统计 */}
         {todos.length > 0 && (
-          <div className="mt-8 flex items-center justify-between text-sm text-gray-500 bg-white/50 rounded-xl p-4">
+          <div className={`mt-8 flex items-center justify-between text-sm rounded-xl p-4 transition-colors ${
+            isDark 
+              ? "bg-gray-800/50 text-gray-400" 
+              : "bg-white/50 text-gray-500"
+          }`}>
             <span>
               {activeCount} 个待办 · {completedCount} 个已完成
             </span>
